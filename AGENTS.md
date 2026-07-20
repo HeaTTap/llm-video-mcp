@@ -43,7 +43,7 @@ ruff check src tests
 - **发现日期**：2026-07-20
 - **来源任务**：agent 代码走查（AGENTS.md 建立任务核对）
 - **预估价值/成本**：价值中（正确性缺陷，会静默返回错误模型的转写）；成本小（命中条件加字段 + 测试）。
-- **状态**：待评审（按定制规则 1，属"立即做"候选：正确性问题）
+- **状态**：已修复（2026-07-20）：`pipeline.py` 命中判断改为比较完整 `cache_key`（plan 全字段 + do_transcribe + whisper_model + lang；do_transcribe=False 时后两者归一化）。旧 result.json 无 `cache_key` 字段，按未命中自动重算（不兼容旧缓存，无迁移逻辑）。对比证据：修复前同视频 tiny→base 第二次 `cache_hit=True` 且返回 tiny 转写；修复后 `cache_hit=False` 各自独立缓存。参数化测试见 `tests/test_pipeline.py::test_cache_key_covers_output_params`。
 
 ### 2. demo GIF 未做
 

@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from llm_video_mcp.pipeline import analyze, frames_at
 
 
@@ -43,6 +45,44 @@ def test_cache_hit_on_second_call(scene_video, tmp_path):
     assert r1["cache_hit"] is False
     assert r2["cache_hit"] is True
     assert r1["frame_count"] == r2["frame_count"]
+
+
+def _model_echo_whisper(video_path: str, model_size: str, lang):
+    """Mock whisper backend whose output depends on model_size and lang."""
+    return {"segments": [{"start": 0.0, "end": 1.0,
+                          "text": f"transcribed-by-{model_size}-{lang or 'none'}"}],
+            "source": f"faster-whisper:{model_size}", "language": lang or "en",
+            "no_speech": False}
+
+
+@pytest.mark.parametrize("override,expect_hit", [
+    ({}, True),                                  # identical params -> hit
+    ({"whisper_model": "tiny"}, False),          # different model -> miss
+    ({"lang": "zh"}, False),                     # different language -> miss
+    ({"do_transcribe": False}, False),           # transcription off -> miss
+    ({"model": "gemini"}, False),                # different frame pricing -> miss
+])
+def test_cache_key_covers_output_params(scene_video, tmp_path, override, expect_hit):
+    base = dict(token_budget=32_000, whisper_model="base", lang="en",
+                do_transcribe=True, model="default",
+                whisper_fn=_model_echo_whisper, cache_root=tmp_path)
+    r1 = analyze(str(scene_video), **base)
+    assert r1["cache_hit"] is False
+    r2 = analyze(str(scene_video), **{**base, **override})
+    assert r2["cache_hit"] is expect_hit
+    if override.get("whisper_model"):
+        # recomputed with the new model, not the stale "base" transcript
+        assert r2["transcript"]["text"] == "transcribed-by-tiny-en"
+
+
+def test_whisper_model_irrelevant_when_transcribe_off(scene_video, tmp_path):
+    # do_transcribe=False normalizes whisper_model/lang away: no spurious miss
+    r1 = analyze(str(scene_video), token_budget=32_000, do_transcribe=False,
+                 whisper_model="tiny", cache_root=tmp_path)
+    r2 = analyze(str(scene_video), token_budget=32_000, do_transcribe=False,
+                 whisper_model="base", cache_root=tmp_path)
+    assert r1["cache_hit"] is False
+    assert r2["cache_hit"] is True
 
 
 def test_budget_changes_output(scene_video, tmp_path):

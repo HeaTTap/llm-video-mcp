@@ -67,9 +67,20 @@ def analyze(source: str, token_budget: int = 32000, model: str = "default",
     frames_dir = work / "frames"
     result_path = work / "result.json"
 
+    # Everything that changes the output must be part of the cache key: the
+    # full budget plan (token_budget, model, grid, ...) plus the transcription
+    # knobs. whisper_model/lang are irrelevant when transcription is off, so
+    # they are normalized away to avoid spurious misses.
+    cache_key = {
+        "plan": bp.to_dict(),
+        "do_transcribe": do_transcribe,
+        "whisper_model": whisper_model if do_transcribe else None,
+        "lang": lang if do_transcribe else None,
+    }
+
     if result_path.exists():
         cached = json.loads(result_path.read_text(encoding="utf-8"))
-        if cached.get("plan", {}).get("token_budget") == bp.token_budget:
+        if cached.get("cache_key") == cache_key:
             cached["cache_hit"] = True
             return cached
 
@@ -109,6 +120,7 @@ def analyze(source: str, token_budget: int = 32000, model: str = "default",
         "cache_dir": str(work),
         "duration_sec": round(duration, 3),
         "plan": bp.to_dict(),
+        "cache_key": cache_key,
         "frames": packed,
         "frames_dir": str(frames_dir),
         "frame_count": len(packed),
