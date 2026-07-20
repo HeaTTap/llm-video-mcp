@@ -35,6 +35,41 @@ _CHROME_CANDIDATES = [
 ]
 
 
+_UA_TEMPLATES = {
+    "win32": ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+              "(KHTML, like Gecko) Chrome/{major}.0.0.0 Safari/537.36"),
+    "darwin": ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
+               "(KHTML, like Gecko) Chrome/{major}.0.0.0 Safari/537.36"),
+    "linux": ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+              "(KHTML, like Gecko) Chrome/{major}.0.0.0 Safari/537.36"),
+}
+_UA_FALLBACK_MAJOR = "131"
+
+
+def chrome_user_agent(chrome_path: str | None = None) -> str:
+    """User-Agent matching the local Chrome.
+
+    Douyin's `__ac_signature` cookie is bound to the browser UA, so yt-dlp
+    must replay the cookies with the same UA or the detail API rejects the
+    request ("Fresh cookies ... needed") even though the cookies are valid.
+    """
+    major = None
+    if sys.platform == "win32":
+        path = chrome_path or find_chrome()
+        try:
+            out = subprocess.run(
+                ["powershell", "-NoProfile", "-Command",
+                 f"(Get-Item '{path}').VersionInfo.ProductVersion"],
+                capture_output=True, text=True, check=False, timeout=15)
+            ver = out.stdout.strip().split(".")[0]
+            if ver.isdigit():
+                major = ver
+        except Exception:
+            pass
+    tpl = _UA_TEMPLATES.get(sys.platform, _UA_TEMPLATES["linux"])
+    return tpl.format(major=major or _UA_FALLBACK_MAJOR)
+
+
 def find_chrome() -> str:
     found = shutil.which("chrome") or shutil.which("google-chrome") or shutil.which("chromium")
     if found:
@@ -61,6 +96,26 @@ def _kill_instance(profile_dir: str) -> None:
                        capture_output=True, check=False)
     else:
         subprocess.run(["pkill", "-f", profile_dir], capture_output=True, check=False)
+
+
+def _close_instance(proc: subprocess.Popen, profile_dir: str) -> None:
+    """Close only the Chrome instance launched with this profile dir.
+
+    A graceful close (WM_CLOSE via `taskkill` without /F) lets Chrome flush
+    the cookie DB to disk; a hard kill loses cookies that were set since the
+    last periodic commit, which made the yt-dlp export flaky.
+    """
+    if sys.platform == "win32":
+        subprocess.run(["taskkill", "/PID", str(proc.pid), "/T"],
+                       capture_output=True, check=False)
+    else:
+        proc.terminate()
+    try:
+        proc.wait(timeout=10)
+    except subprocess.TimeoutExpired:
+        pass
+    _kill_instance(profile_dir)  # force-kill any stragglers of THIS instance
+    time.sleep(3)  # let Chrome finish flushing the cookie DB to disk
 
 
 def bootstrap_cookies(wait_sec: int = DEFAULT_WAIT_SEC, out: str | None = None,
@@ -93,10 +148,19 @@ def bootstrap_cookies(wait_sec: int = DEFAULT_WAIT_SEC, out: str | None = None,
         sys.executable, "-m", "yt_dlp",
         "--cookies-from-browser", f"chrome:{profile_dir}",
         "--cookies", str(out_path),
+        "--user-agent", chrome_user_agent(chrome),
         "--skip-download", "--no-warnings",
         url,
     ]
-    export = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    # Douyin's risk control intermittently rejects the detail API even with
+    # fresh cookies, so retry the export a few times before giving up.
+    export = None
+    for attempt in range(1, 4):
+        export = subprocess.run(cmd, capture_output=True, text=True, check=False)
+        if export.returncode == 0 and out_path.exists():
+            break
+        print(f"[bootstrap] export attempt {attempt}/3 failed, retrying…")
+        time.sleep(10)
     shutil.rmtree(profile_dir, ignore_errors=True)
     if export.returncode != 0 or not out_path.exists():
         raise RuntimeError(f"cookie export failed: {export.stderr[-1000:]}")

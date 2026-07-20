@@ -42,7 +42,8 @@ def fetch(source: str, cookies: str | None = None, work_dir: Path | None = None)
         source,
     ]
     if cookies:
-        cmd[2:2] = ["--cookies", cookies]
+        from .bootstrap_cookies import chrome_user_agent
+        cmd[2:2] = ["--cookies", cookies, "--user-agent", chrome_user_agent()]
     proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
     if proc.returncode != 0:
         hint = ""

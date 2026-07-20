@@ -43,6 +43,8 @@ Or from a clone: `pip install .` then `llm-video-mcp` (stdio). Then just tell yo
 
 Same pipeline on a 10 s synthetic test video at `token_budget=8000`: frames are packed into 2×2 contact sheets (`grid: 4`) and the estimate stays exactly within budget (`estimated_tokens: 8000 ≤ 8000`). Artifacts land in `~/.cache/llm-video-mcp/<content-hash>/`: `frames/*.jpg`, `frames.json`, `transcript.json`, `timeline.json`.
 
+Performance (measured 2026-07-20, CPU only — Intel Core Ultra X7 358H): a 5 min video at `token_budget=8000` analyzes end-to-end in **41 s** (whisper `tiny`) / **63 s** (whisper `base`, model already cached) — scene frames + VAD-gated transcript + shot timeline, `estimated_tokens: 7918 ≤ 8000`.
+
 ## The three tools
 
 | Tool | Purpose |
@@ -86,7 +88,7 @@ ByteDance platforms (抖音/西瓜) require fresh (non-login) cookies. One comma
 llm-video-mcp bootstrap-cookies
 ```
 
-It launches a **separate Chrome instance** with its own throwaway `--user-data-dir`, keeps a douyin.com page open for ~90 s to accumulate fresh cookies, closes **only that instance** (your browser is never touched), and exports `~/.cache/llm-video-mcp/cookies.txt`. Pass it to the tools via `cookies=...`. Verified working 2026-07-20 on both douyin short links and long links.
+It launches a **separate Chrome instance** with its own throwaway `--user-data-dir`, keeps a douyin.com page open for ~90 s to accumulate fresh cookies, closes **only that instance** gracefully (your browser is never touched — graceful close also flushes the cookie DB to disk), and exports `~/.cache/llm-video-mcp/cookies.txt`. Pass it to the tools via `cookies=...`; douyin's `__ac_signature` cookie is bound to the browser UA, so the tools automatically replay the cookies with a User-Agent matching your local Chrome. Verified working 2026-07-20 on both douyin short links and long links.
 
 ## vs. claude-real-video
 
