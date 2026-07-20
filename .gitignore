@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+
+# Test / lint
+.pytest_cache/
+.ruff_cache/
+.coverage
+
+# Analysis artifacts (crv-out style output dirs)
+frames/
+*.extracted.srt
+demo/
+out/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

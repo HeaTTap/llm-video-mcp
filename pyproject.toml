@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "llm-video-mcp"
+version = "0.1.0"
+description = "MCP server that lets any coding agent watch videos within a token budget: scene-aware frame extraction, whisper transcription, timeline analysis."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "shkyyy18" }]
+keywords = ["mcp", "llm", "video", "ffmpeg", "whisper", "coding-agent"]
+dependencies = [
+    "mcp>=1.9",
+    "yt-dlp>=2024.8.6",
+    "faster-whisper>=1.1.0",
+    "pillow>=10.0",
+    "numpy>=1.26",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.6"]
+
+[project.scripts]
+llm-video-mcp = "llm_video_mcp.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
