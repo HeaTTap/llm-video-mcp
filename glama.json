@@ -1,0 +1,25 @@
+{
+  "$schema": "https://glama.ai/schemas/mcp.json",
+  "name": "llm-video-mcp",
+  "description": "MCP server that lets any coding agent watch videos within a token budget: scene-aware frame extraction, whisper transcription, timeline analysis.",
+  "license": "MIT",
+  "language": "python",
+  "type": "mcp_server",
+  "transport": ["stdio"],
+  "keywords": ["mcp", "llm", "video", "ffmpeg", "whisper", "coding-agent"],
+  "repository": {
+    "url": "https://github.com/shkyyy18/llm-video-mcp",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "github",
+      "identifier": "shkyyy18/llm-video-mcp",
+      "transport": {
+        "type": "stdio",
+        "command": "llm-video-mcp"
+      }
+    }
+  ],
+  "maintainers": ["shkyyy18"]
+}
