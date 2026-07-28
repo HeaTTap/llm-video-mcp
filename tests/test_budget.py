@@ -67,5 +67,43 @@ def test_invalid_budget_rejected():
     try:
         plan(0)
     except ValueError:
-        return
-    raise AssertionError("plan(0) should raise ValueError")
+        pass
+    else:
+        raise AssertionError("plan(0) should raise ValueError")
+
+    try:
+        plan(-100)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("plan(-100) should raise ValueError")
+
+
+def test_budget_boundary_duration_sec():
+    p0 = plan(1_000, duration_sec=0)
+    assert p0.estimated_tokens <= 1_000
+
+    p_neg = plan(1_000, duration_sec=-10)
+    assert p_neg.estimated_tokens <= 1_000
+
+
+def test_extractor_extract_at_boundary_timestamps(tmp_path):
+    from pathlib import Path
+    from unittest.mock import patch, MagicMock
+    from llm_video_mcp.extractor import extract_at
+
+    mock_proc = MagicMock()
+    mock_proc.returncode = 0
+
+    def mock_ffmpeg(cmd):
+        for arg in cmd:
+            if arg.endswith(".jpg"):
+                Path(arg).touch()
+        return mock_proc
+
+    with patch("llm_video_mcp.extractor.run_ffmpeg", side_effect=mock_ffmpeg):
+        res = extract_at("dummy.mp4", [-5.0, 0.0, 100.0], tmp_path)
+        assert len(res) == 3
+        assert res[0]["timestamp_sec"] == -5.0
+        assert res[1]["timestamp_sec"] == 0.0
+
